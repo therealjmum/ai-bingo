@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Bingo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎯</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --color-background-primary: #ffffff;
+    --color-background-secondary: #f5f4f0;
+    --color-text-primary: #1a1a18;
+    --color-text-secondary: #5a5a56;
+    --color-text-tertiary: #9a9a94;
+    --color-border-tertiary: rgba(0,0,0,0.10);
+    --color-border-secondary: rgba(0,0,0,0.20);
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --font-mono: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", monospace;
+    --border-radius-md: 8px;
+    --border-radius-lg: 12px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background-primary: #1e1e1c;
+      --color-background-secondary: #2a2a27;
+      --color-text-primary: #f0ede8;
+      --color-text-secondary: #a8a89e;
+      --color-text-tertiary: #6a6a62;
+      --color-border-tertiary: rgba(255,255,255,0.10);
+      --color-border-secondary: rgba(255,255,255,0.20);
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--color-background-secondary);
+    color: var(--color-text-primary);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  .page {
+    width: 100%;
+    max-width: 580px;
+  }
+
+  .header {
+    margin-bottom: 2rem;
+  }
+
+  .header h1 {
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    margin-bottom: 6px;
+  }
+
+  .header p {
+    font-size: 14px;
+    color: var(--color-text-tertiary);
+    line-height: 1.5;
+  }
+
+  .card {
+    background: var(--color-background-primary);
+    border-radius: var(--border-radius-lg);
+    border: 0.5px solid var(--color-border-tertiary);
+    padding: 1.5rem;
+  }
+
+  .prog-track { height: 4px; background: var(--color-border-tertiary); border-radius: 2px; margin-bottom: 1.25rem; overflow: hidden; }
+  .prog-fill { height: 100%; background: #1D9E75; border-radius: 2px; transition: width .4s ease; width: 4.16%; }
+
+  .stats { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .stat-txt { font-size: 13px; color: var(--color-text-tertiary); }
+  .stat-txt strong { color: var(--color-text-primary); font-weight: 500; }
+  .reset-btn { font-size: 12px; color: var(--color-text-tertiary); background: none; border: none; cursor: pointer; padding: 4px 0; }
+  .reset-btn:hover { color: var(--color-text-secondary); }
+
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    border: 1.5px solid var(--color-border-tertiary);
+    background: var(--color-background-primary);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 6px;
+    text-align: center;
+    transition: all .15s ease;
+    position: relative;
+  }
+  .cell:hover { border-color: var(--color-border-secondary); background: var(--color-background-secondary); }
+  .cell.active { border-color: #1D9E75; border-width: 2px; }
+  .cell-txt { font-size: 11px; line-height: 1.35; color: var(--color-text-secondary); pointer-events: none; }
+  .cell-icon { font-size: 10px; color: var(--color-text-tertiary); margin-top: 4px; pointer-events: none; }
+  .cell.done { background: #1D9E75; border-color: #1D9E75; }
+  .cell.done .cell-txt { color: rgba(255,255,255,.95); font-weight: 500; }
+  .cell.done .cell-icon { color: rgba(255,255,255,.65); }
+  .cell.bingo-win { background: #085041; border-color: #085041; }
+  .cell.bingo-win .cell-txt { color: #9FE1CB; font-weight: 500; }
+  .cell.bingo-win .cell-icon { color: #5DCAA5; }
+  .cell.free-cell { background: var(--color-background-secondary); border-color: var(--color-border-tertiary); cursor: default; }
+  .cell.free-cell:hover { background: var(--color-background-secondary); border-color: var(--color-border-tertiary); }
+  .free-lbl { font-size: 13px; color: var(--color-text-tertiary); font-weight: 400; line-height: 1.35; text-align: center; letter-spacing: .03em; opacity: 0.6; }
+  .done-check { position: absolute; top: 5px; right: 6px; font-size: 9px; color: rgba(255,255,255,.7); }
+
+  .panel { max-height: 0; overflow: hidden; transition: max-height .35s ease; margin-top: 8px; }
+  .panel.open { max-height: 520px; }
+  .link-pill {
+    display: inline-block; font-size: 11px; color: var(--color-text-secondary);
+    border: 0.5px solid var(--color-border-secondary); border-radius: 100px;
+    padding: 3px 10px; margin: 2px 3px 2px 0; text-decoration: none;
+    transition: background .15s;
+  }
+  .link-pill:hover { background: var(--color-background-secondary); }
+  .panel-inner {
+    background: var(--color-background-primary);
+    border: 1.5px solid var(--color-border-tertiary);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-top: 2px;
+  }
+  .panel-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1rem; gap: 8px; }
+  .panel-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); line-height: 1.3; }
+  .panel-close { background: none; border: none; cursor: pointer; font-size: 20px; color: var(--color-text-tertiary); line-height: 1; padding: 0; flex-shrink: 0; }
+  .panel-close:hover { color: var(--color-text-secondary); }
+
+  .tip-section { margin-bottom: .85rem; }
+  .tip-label { font-size: 11px; font-weight: 500; color: var(--color-text-tertiary); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
+  .tip-body { font-size: 13px; color: var(--color-text-secondary); line-height: 1.55; }
+
+  .starter-box {
+    background: var(--color-background-secondary);
+    border-radius: 8px;
+    padding: .65rem .85rem;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+    font-family: var(--font-mono);
+    margin-bottom: 1rem;
+    border: 0.5px solid var(--color-border-tertiary);
+  }
+
+  .panel-actions { display: flex; align-items: center; gap: 12px; }
+  .mark-btn {
+    font-size: 13px; font-weight: 500; padding: 7px 18px; border-radius: 100px;
+    background: #1D9E75; color: #fff; border: none; cursor: pointer; transition: background .15s;
+  }
+  .mark-btn:hover { background: #0F6E56; }
+  .mark-btn.undone {
+    background: var(--color-background-secondary); color: var(--color-text-secondary);
+    border: 0.5px solid var(--color-border-secondary);
+  }
+  .mark-btn.undone:hover { background: var(--color-background-primary); }
+
+  .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .level-badge {
+    border-radius: var(--border-radius-md);
+    border: 1.5px solid var(--color-border-tertiary);
+    background: var(--color-background-secondary);
+    padding: 10px 12px;
+    transition: background .5s ease, border-color .5s ease;
+  }
+  .level-badge.unlocked { background: #E1F5EE; border-color: #1D9E75; }
+  .level-badge.level-2.unlocked { background: #085041; border-color: #085041; }
+  .level-num { font-size: 10px; font-weight: 500; color: var(--color-text-tertiary); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; }
+  .level-badge.unlocked .level-num { color: #0F6E56; }
+  .level-badge.level-2.unlocked .level-num { color: #5DCAA5; }
+  .level-name { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); }
+  .level-badge.unlocked .level-name { color: #085041; }
+  .level-badge.level-2.unlocked .level-name { color: #9FE1CB; }
+  .level-prog { font-size: 11px; color: var(--color-text-tertiary); margin-top: 2px; }
+  .level-badge.unlocked .level-prog { color: #1D9E75; }
+  .level-badge.level-2.unlocked .level-prog { color: #5DCAA5; }
+
+  .toast-wrap { height: 32px; margin-top: 10px; display: flex; align-items: center; justify-content: center; }
+  .toast {
+    display: inline-block; background: #085041; color: #9FE1CB; font-size: 13px; font-weight: 500;
+    padding: 6px 18px; border-radius: 100px;
+    opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .legend { display: flex; gap: 16px; margin-top: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--color-text-tertiary); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  @media (max-width: 520px) {
+    body { padding: 0.75rem 0.5rem 3rem; }
+    .header { margin-bottom: 1.25rem; }
+    .header h1 { font-size: 18px; }
+    .header p { font-size: 13px; }
+    .card { padding: 0.875rem 0.75rem; border-radius: var(--border-radius-lg); }
+    .grid { gap: 4px; }
+    .cell { border-radius: 8px; padding: 6px 4px; }
+    .cell-txt { font-size: 9.5px; line-height: 1.3; }
+    .cell-icon { font-size: 9px; margin-top: 3px; }
+    .done-check { font-size: 8px; top: 3px; right: 4px; }
+    .free-lbl { font-size: 9.5px; }
+    .panel.open { max-height: 660px; }
+    .panel-inner { padding: 1rem; }
+    .panel-title { font-size: 14px; }
+    .tip-body { font-size: 12px; }
+    .starter-box { font-size: 11px; word-break: break-word; padding: 0.5rem 0.75rem; }
+    .mark-btn { font-size: 12px; padding: 6px 16px; }
+    .stat-txt { font-size: 12px; }
+    .legend { gap: 12px; flex-wrap: wrap; }
+    .legend-item { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <h1>AI Bingo</h1>
+    <p>Click a tile to uplevel, get 5 in a row to get bingo for the week.</p>
+  </div>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat-txt"><strong id="dc">0</strong> of 24 done &nbsp;·&nbsp; <strong id="bc">0</strong> bingo</div>
+      <button class="reset-btn" onclick="reset()">start over</button>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="pf"></div></div>
+    <div class="grid" id="grid"></div>
+
+    <div class="panel" id="panel">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <div class="panel-title" id="pt"></div>
+          <button class="panel-close" onclick="closePanel()">×</button>
+        </div>
+        <div class="tip-section">
+          <div class="tip-label">What it is</div>
+          <div class="tip-body" id="pw"></div>
+        </div>
+        <div class="tip-section">
+          <div class="tip-label">How to do it</div>
+          <div class="tip-body" id="pm"></div>
+        </div>
+        <div class="starter-box" id="ps"></div>
+        <div class="tip-section" id="links-wrap" style="display:none;margin-bottom:.85rem">
+          <div class="tip-label">Resources</div>
+          <div id="pl"></div>
+        </div>
+        <div class="panel-actions">
+          <button class="mark-btn" id="mb" onclick="toggleDone()"></button>
+        </div>
+      </div>
+    </div>
+
+    <p style="font-size:11px;color:var(--color-text-tertiary);margin-top:10px;">⚡ = try it in Cowork</p>
+
+    <div class="levels">
+      <div class="level-badge" id="l1">
+        <div class="level-num">Level 1</div>
+        <div class="level-name">AI Everyday</div>
+        <div class="level-prog" id="l1p">0 of 12 done</div>
+      </div>
+      <div class="level-badge level-2" id="l2">
+        <div class="level-num">Level 2</div>
+        <div class="level-name">⚡ AI Builder</div>
+        <div class="level-prog" id="l2p">0 of 12 done</div>
+      </div>
+    </div>
+
+  <div class="toast-wrap"><div class="toast" id="toast"></div></div>
+
+  </div>
+</div>
+
+<script>
+const PR="https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview";
+const CK="https://github.com/anthropics/anthropic-cookbook";
+const CL="https://claude.ai";
+const AD="https://docs.anthropic.com";
+const GP="https://chatgpt.com";
+const GH="https://github.com";
+const GD="https://docs.github.com/en/get-started/quickstart/hello-world";
+const MC="https://modelcontextprotocol.io";
+
+const T = [
+  {t:"Draft an email",i:"",
+   w:"AI writes the first draft in seconds — you edit, personalize, and send.",
+   m:"Give it who you're writing to, the situation, and the tone you want. The more context, the better the output.",
+   s:'"Draft a [friendly/direct/formal] email to [role]. Situation: [context]. Goal: [what you want them to do]. Keep it under 150 words."',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Summarize a long doc",i:"",
+   w:"Paste any wall of text — reports, articles, meeting notes — and get the signal without the noise.",
+   m:"Paste the content and tell Claude what you care about. Asking for decisions + action items gives you the most useful output.",
+   s:'"Summarize this. Pull out: key decisions, action items, and anything I need to follow up on. [paste doc]"',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Prep for a meeting",i:"",
+   w:"Walk into any meeting with context, smart questions, and a clear point of view.",
+   m:"Tell Claude who you're meeting, the company, and the purpose. Give it 2 minutes — it'll save you 20.",
+   s:'"I have a call with [person] at [company] in 30 mins. Brief me: what should I know and what are 3 sharp questions to ask?"',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Build an HTML page",i:"⚡",
+   w:"Describe a webpage in plain English — Claude builds it for you. No code, no designer needed.",
+   m:"Open Cowork and describe what you want clearly: the purpose, the layout, and who will use it. Iterate from there.",
+   s:'"Build me a clean one-page HTML [tracker / dashboard / tool] for [purpose]. Keep it minimal and easy to use."',
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic Cookbook",u:CK}]},
+  {t:"Research a company",i:"",
+   w:"Get a fast, focused brief on any company — what they do, who they are, what's happening.",
+   m:"Ask for a structured brief. Specify what matters to you — funding stage, news, team, competitors.",
+   s:'"Give me a 5-bullet brief on [company]: what they do, funding stage, recent news, key people, and why it matters to me."',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Build a Skill",i:"⚡",
+   w:"Skills are reusable instructions that make Claude better at a specific task — permanently. Build one for anything you do repeatedly.",
+   m:"Use the skill-creator skill in Cowork. Start by identifying one task you do over and over and wish Claude already understood.",
+   s:"Open Cowork → type: \"I want to build a skill for [task I repeat often]\" → skill-creator will guide you through it.",
+   l:[{n:"Anthropic docs",u:AD},{n:"Anthropic Cookbook",u:CK}]},
+  {t:"Translate jargon",i:"",
+   w:"Turn technical, legal, or dense language into something a smart non-expert can actually act on.",
+   m:"Paste the confusing text and tell Claude who needs to understand it. Audience context matters a lot here.",
+   s:'"Explain this in plain English for a smart non-technical executive. Be concise and skip the caveats. [paste text]"',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Create a project",i:"⚡",
+   w:"Projects give Claude persistent memory about a workstream — so you stop re-explaining context every session.",
+   m:"Create a project for something recurring (e.g. 'Portfolio Ops' or 'Hiring'). Paste in background docs and let Claude learn it.",
+   s:"In Claude → New Project → name it → paste in context docs, org charts, or relevant background material.",
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic docs",u:AD}]},
+  {t:"Brainstorm 10 ideas",i:"",
+   w:"Unlock creative options fast. AI is great at divergent thinking when you give it real constraints.",
+   m:"Don't just say 'give me ideas.' The more specific your constraints and success criteria, the more useful the output.",
+   s:'"Generate 10 ideas for [goal]. Constraints: [what I\'m working with]. A good idea looks like: [criteria]. Push past the obvious."',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Schedule a task",i:"⚡",
+   w:"Set Claude to run a task automatically — daily briefs, weekly summaries, recurring prep work.",
+   m:"Use the Schedule skill in Cowork. Describe the task and the cadence. Start simple: a Monday morning brief is a great first one.",
+   s:"Open Cowork → Schedule skill → \"Every Monday at 8am, give me a summary of my week and top priorities.\"",
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic docs",u:AD}]},
+  {t:"Write talking points",i:"",
+   w:"Go into any presentation, meeting, or tough conversation with a tight, clear message prepared.",
+   m:"Tell Claude the topic, the audience, and how much time you have. Ask for punchy points — not paragraphs.",
+   s:'"Write 5 talking points for [topic] for [audience]. I have [X mins]. Each point: one clear idea + one supporting line."',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Set up GitHub",i:"⚡",
+   w:"Save and version your code or scripts — without knowing a single git command.",
+   m:"Use the git-helper skill in Cowork. Just tell it what you want in plain English — it handles the technical steps.",
+   s:"Open Cowork → git-helper skill → \"I want to save my work\" or \"Create a new repo for [project name].\"",
+   l:[{n:"GitHub.com",u:GH},{n:"GitHub quickstart guide",u:GD},{n:"Anthropic Cookbook",u:CK}]},
+  {t:"It's time to build",free:true},
+  {t:"Ship an App",i:"⚡",
+   w:"Build something end-to-end in Cowork — a tool, tracker, or calculator — and share it as a real link.",
+   m:"Start with HTML, describe what it should do, iterate until it works, then save to your outputs folder and share.",
+   s:'"Build me a [tool / tracker / calculator] that does [X]. When it\'s working, save it as a shareable HTML file."',
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic Cookbook",u:CK}]},
+  {t:"Summarize Slack thread",i:"",
+   w:"Copy a long Slack thread and get the tl;dr in under a minute. Never read 200 messages again.",
+   m:"Copy the thread text, paste it in, and ask for the signal.",
+   s:'"Here\'s a Slack thread: [paste]. What are the key decisions, action items, and open questions?"',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Install a plugin",i:"⚡",
+   w:"Plugins add specialized toolkits to Claude — HR, finance, research, and more. One install, permanent upgrade.",
+   m:"Open Cowork → Plugins → browse by category → install one that matches your role. The HR Plugin is a strong first pick.",
+   s:"Start with the HR Plugin — it unlocks comp analysis, offer drafting, interview prep, and org planning in one install.",
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic docs",u:AD}]},
+  {t:"Bullets → memo",i:"",
+   w:"Turn rough notes or bullet points into a polished, readable document you'd actually send to people.",
+   m:"Paste your bullets and specify the audience and word count. The tighter the constraints, the better the output.",
+   s:'"Turn these bullets into a clear professional memo. Audience: [who]. Keep it under [X] words. [paste bullets]"',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Connect an MCP",i:"⚡",
+   w:"MCPs connect Claude to your real data — Slack, Gmail, Calendar. This turns Claude from a writing tool into a work agent.",
+   m:"Go to Cowork settings → Connectors → connect something you use daily. Google Calendar or Gmail is the best starting point.",
+   s:"Connect Google Calendar first — Claude can then brief you on your day, research your meetings, and surface prep intel automatically.",
+   l:[{n:"Model Context Protocol",u:MC},{n:"Anthropic docs",u:AD},{n:"Anthropic Cookbook",u:CK}]},
+  {t:"Give writing feedback",i:"",
+   w:"Get fast, direct feedback on anything you've written — without waiting on a colleague or softening it yourself.",
+   m:"Paste your writing and tell Claude exactly what kind of feedback you want. Ask it to be direct and specific.",
+   s:'"Review this for clarity, concision, and impact. Flag anything confusing or wordy. Be direct — don\'t soften it. [paste writing]"',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Create an infographic",i:"⚡",
+   w:"Turn a doc, report, or notes into a clean visual you can actually share with people.",
+   m:"Use the infographic-builder skill in Cowork. Paste your content and describe the audience — it handles the design.",
+   s:"Open Cowork → infographic-builder skill → paste your content → \"Audience: [who]. Tone: [professional/casual].\"",
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic Cookbook",u:CK}]},
+  {t:"Set up Cowork profile",i:"⚡",
+   w:"Give Claude permanent context about who you are and how you work — so every session starts smart, not from zero.",
+   m:"Use the cowork-profile-setup skill. Claude interviews you and builds a profile file. Takes about 5 minutes. Worth every second.",
+   s:"Open Cowork → type \"set up my Cowork profile\" → answer the questions honestly → Claude builds your context file.",
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic docs",u:AD}]},
+  {t:"Draft a performance note",i:"",
+   w:"Write specific, behavioral feedback that's fair, useful, and something you'd stand behind.",
+   m:"Use the SBI framework: Situation, Behavior, Impact. Give Claude all three and it'll write something you can actually use.",
+   s:'"Write a performance note using SBI. Situation: [what happened]. Behavior: [what they did]. Impact: [what resulted]. Keep it objective."',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Build a slide deck",i:"⚡",
+   w:"Go from nothing to a full deck outline in minutes — with a real narrative, not just a list of bullets.",
+   m:"Tell Claude the topic, audience, and the one thing you want them to walk away thinking or doing. That goal drives the structure.",
+   s:'"Build a [X]-slide deck on [topic] for [audience]. Goal: [what I want them to feel or do]. One idea per slide."',
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic Cookbook",u:CK}]},
+  {t:"Clean up meeting notes",i:"",
+   w:"Turn raw, chaotic notes into something you'd actually send to a team — decisions, actions, owners, all clear.",
+   m:"Paste your notes (even a voice memo transcript). Tell Claude to extract decisions, action items with owners, and open questions.",
+   s:'"Here are my raw meeting notes: [paste]. Clean them up: key decisions, action items with owners, open questions."',
+   l:[{n:"Anthropic prompting guide",u:PR},{n:"Try on ChatGPT",u:GP}]},
+  {t:"Run a Day Review",i:"⚡",
+   w:"Start your morning with a full brief — calendar reviewed, meetings researched, context surfaced. Every single day.",
+   m:"Use the day-review skill in Cowork. It pulls your calendar, researches who you're meeting, and gives you smart prep.",
+   s:"Open Cowork → day-review skill → \"Give me a brief for today\" — connect your Google Calendar first for best results.",
+   l:[{n:"Claude.ai",u:CL},{n:"Anthropic docs",u:AD}]},
+];
+
+const state=Array(25).fill(false);
+state[12]=true;
+(function(){
+  try{
+    const saved=localStorage.getItem('ai-bingo-state');
+    if(saved){const p=JSON.parse(saved);p.forEach((v,i)=>{state[i]=v;});}
+    state[12]=true;
+  }catch(e){}
+})();
+let active=-1,prevBingos=0,prevL1=false,prevL2=false,toastTimer;
+const aiIdx=T.map((t,i)=>({t,i})).filter(({t})=>!t.free&&t.i==='').map(({i})=>i);
+const cwIdx=T.map((t,i)=>({t,i})).filter(({t})=>!t.free&&t.i==='⚡').map(({i})=>i);
+
+function lines(){
+  const l=[];
+  for(let r=0;r<5;r++)l.push([r*5,r*5+1,r*5+2,r*5+3,r*5+4]);
+  for(let c=0;c<5;c++)l.push([c,c+5,c+10,c+15,c+20]);
+  l.push([0,6,12,18,24],[4,8,12,16,20]);
+  return l;
+}
+function winLines(){return lines().filter(l=>l.every(i=>state[i]))}
+
+function render(){
+  const g=document.getElementById('grid');
+  const wins=winLines();
+  const ws=new Set(wins.flat());
+  const nb=wins.length;
+  g.innerHTML='';
+  let done=0;
+  T.forEach((t,i)=>{
+    const el=document.createElement('div');
+    if(t.free){
+      el.className='cell free-cell';
+      el.innerHTML=`<span class="free-lbl">${t.t}</span>`;
+    } else {
+      const inWin=ws.has(i);
+      const isDone=state[i];
+      const isActive=active===i;
+      el.className='cell'+(inWin?' bingo-win':isDone?' done':'')+(isActive?' active':'');
+      el.innerHTML=`<span class="cell-txt">${t.t}</span>${t.i?`<span class="cell-icon">${t.i}</span>`:''}${isDone?'<span class="done-check">✓</span>':''}`;
+      el.onclick=()=>openPanel(i);
+    }
+    if(state[i])done++;
+    g.appendChild(el);
+  });
+  const actual=done-1;
+  document.getElementById('dc').textContent=actual;
+  document.getElementById('bc').textContent=wins.length;
+  document.getElementById('pf').style.width=Math.max(4.16,(actual/24)*100)+'%';
+  if(nb>prevBingos)showToast(nb>1?nb+' bingos!':'Bingo!');
+  prevBingos=nb;
+
+  const aiDone=aiIdx.filter(i=>state[i]).length;
+  const cwDone=cwIdx.filter(i=>state[i]).length;
+  const l1Unlocked=aiDone===aiIdx.length;
+  const l2Unlocked=cwDone===cwIdx.length;
+
+  const l1el=document.getElementById('l1');
+  const l2el=document.getElementById('l2');
+  l1Unlocked?l1el.classList.add('unlocked'):l1el.classList.remove('unlocked');
+  l2Unlocked?l2el.classList.add('unlocked'):l2el.classList.remove('unlocked');
+  document.getElementById('l1p').textContent=l1Unlocked?'✓ Level 1 achieved!':`${aiDone} of ${aiIdx.length} done`;
+  document.getElementById('l2p').textContent=l2Unlocked?'✓ Level 2 achieved!':`${cwDone} of ${cwIdx.length} done`;
+
+  if(l1Unlocked&&!prevL1)showToast('Level 1 achieved — AI Everyday!');
+  if(l2Unlocked&&!prevL2)showToast('Level 2 achieved — ⚡ AI Builder!');
+  prevL1=l1Unlocked;prevL2=l2Unlocked;
+}
+
+function openPanel(i){
+  const t=T[i];
+  if(!t||t.free)return;
+  active=i;
+  document.getElementById('pt').textContent=t.t;
+  document.getElementById('pw').textContent=t.w;
+  document.getElementById('pm').textContent=t.m;
+  document.getElementById('ps').textContent=t.s;
+  const lw=document.getElementById('links-wrap');
+  const pl=document.getElementById('pl');
+  if(t.l&&t.l.length){
+    pl.innerHTML=t.l.map(k=>`<a href="${k.u}" target="_blank" class="link-pill">${k.n} ↗</a>`).join('');
+    lw.style.display='block';
+  } else { lw.style.display='none'; }
+  const mb=document.getElementById('mb');
+  if(state[i]){mb.textContent='Mark as not done';mb.className='mark-btn undone';}
+  else{mb.textContent='Mark it done ✓';mb.className='mark-btn';}
+  document.getElementById('panel').classList.add('open');
+  render();
+}
+
+function toggleDone(){
+  if(active<0)return;
+  state[active]=!state[active];
+  const mb=document.getElementById('mb');
+  if(state[active]){mb.textContent='Mark as not done';mb.className='mark-btn undone';}
+  else{mb.textContent='Mark it done ✓';mb.className='mark-btn';}
+  saveState();
+  render();
+}
+
+function closePanel(){
+  active=-1;
+  document.getElementById('panel').classList.remove('open');
+  render();
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+function saveState(){
+  try{localStorage.setItem('ai-bingo-state',JSON.stringify(state));}catch(e){}
+}
+
+function reset(){
+  state.fill(false);state[12]=true;active=-1;prevBingos=0;
+  saveState();
+  document.getElementById('panel').classList.remove('open');
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
